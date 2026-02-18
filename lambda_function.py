@@ -16,7 +16,7 @@ MANAGER_ID = os.environ.get('MANAGER_ID')
 sheets_service = None
 # Track daily message counts
 daily_message_count = {}
-
+current_month = datetime.now().strftime("%b_%Y")  # e.g., "Sep_2024"
 
 
 # Google Sheets setup
@@ -48,6 +48,9 @@ def send_telegram_message(chat_id, text):
     requests.post(url, json=payload)
 
 def log_attendance(user_id, username, employee_name):
+
+    month_sheet = datetime.now().strftime("%b_%Y")
+
     try:
         service = get_sheets_service()
         now = datetime.now()
@@ -60,10 +63,14 @@ def log_attendance(user_id, username, employee_name):
         # Fetch existing records
         result = service.spreadsheets().values().get(
             spreadsheetId=SHEET_ID,
-            range='Sheet1!A:F'
+            range=f"{current_month}!A:E"
         ).execute()
 
         rows = result.get('values', [])
+
+        max_employees = len(ALLOWED_USERS)
+        rows = rows[-max_employees:]
+
 
         # Check duplicate
         for row in rows:
@@ -85,7 +92,7 @@ def log_attendance(user_id, username, employee_name):
 
         service.spreadsheets().values().append(
             spreadsheetId=SHEET_ID,
-            range='Sheet1!A:E',
+            range=f"{current_month}!A:E",
             valueInputOption='RAW',
             insertDataOption='INSERT_ROWS',
             body=body
@@ -104,15 +111,17 @@ def send_daily_summary_to_manager():
 
         result = service.spreadsheets().values().get(
             spreadsheetId=SHEET_ID,
-            range='Sheet1!A:F'
+            range=f"{current_month}!A:E"
         ).execute()
 
         rows = result.get('values', [])
 
+        max_employees = len(ALLOWED_USERS)
+        rows = rows[-max_employees:]
         logged_today = []
 
         for row in rows:
-            if len(row) >= 5 and row[4] == today:
+            if len(row) >= 5 and row[3] == today:
                 logged_today.append(row[1])  # Employee Name
 
         if not logged_today:
@@ -205,7 +214,20 @@ def lambda_handler(event, context):
         last_name = message['from'].get('last_name', '')
         text = message.get('text', '').strip().lower()
         
-
+        if text == "/help":
+            send_telegram_message(
+                chat_id,
+                "📋 Attendance Bot Help\n\n"
+                "• Send 'Im connected' once after reaching office.\n"
+                "• Only 1 attendance per day is allowed.\n"
+                "• Maximum 3 messages per day.\n"
+                "• Daily summary sent to manager at 12:30 PM IST.\n\n"
+                "Contact admin for issues."
+            )
+            return {
+                'statusCode': 200,
+                'body': json.dumps('Help message sent')
+            }
 
         # Check if user is verified
         if str(user_id) not in ALLOWED_USERS:
