@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Virtual environments
+venv/
+.env/
+
+# AWS
+lambda_package/
+lambda_deployment.zip
+
+# Google credentials
+*.json
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
